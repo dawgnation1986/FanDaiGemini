@@ -1,0 +1,35 @@
+{
+  "manifest_version": 3,
+  "name": "FanDaiGemini 图片模型桥",
+  "version": "1.0.0",
+  "description": "把浏览器里已登录的 Gemini 会话自动同步到本机 FanDaiGemini 服务，将 gemini.google.com/image 反代为本地 OpenAI 兼容图片模型。",
+  "minimum_chrome_version": "116",
+  "permissions": ["cookies", "storage", "alarms", "scripting"],
+  "host_permissions": [
+    "https://gemini.google.com/*",
+    "https://*.google.com/*",
+    "https://*.googleusercontent.com/*",
+    "https://*.googleapis.com/*",
+    "http://127.0.0.1/*",
+    "http://localhost/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_title": "FanDaiGemini 图片模型桥",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  }
+}

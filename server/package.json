@@ -1,0 +1,18 @@
+{
+  "name": "fandaigemini-server",
+  "version": "1.0.0",
+  "private": true,
+  "description": "FanDaiGemini 本地桥：把浏览器里登录的 Gemini 会话暴露为 OpenAI 兼容的图片模型 API",
+  "type": "module",
+  "main": "server.mjs",
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node test/smoke.mjs"
+  },
+  "engines": {
+    "node": ">=22.5.0"
+  },
+  "dependencies": {
+    "gemini-web-sdk": "3.0.0"
+  }
+}

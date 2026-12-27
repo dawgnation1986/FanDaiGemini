@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>FanDaiGemini 图片模型桥</title>
+<link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+<header>
+  <div class="brand">
+    <div class="logo">FD</div>
+    <div>
+      <div class="title">FanDaiGemini 图片模型桥</div>
+      <div class="subtitle">Gemini 网页会话 → 本机图片模型</div>
+    </div>
+  </div>
+  <span id="pill" class="pill warn"><span class="dot"></span><span id="pill-text">检查中</span></span>
+</header>
+
+<main>
+  <section class="box">
+    <div class="row"><span class="k">本地服务</span><span class="v" id="server">-</span></div>
+    <div class="row"><span class="k">同步状态</span><span class="v" id="login">-</span></div>
+    <div class="row"><span class="k">上次同步</span><span class="v" id="last">-</span></div>
+    <div class="row"><span class="k">已同步 cookie</span><span class="v" id="count">-</span></div>
+    <div class="err" id="err" hidden></div>
+  </section>
+
+  <section class="box">
+    <div class="sub-title">当前浏览器里的 Gemini 关键 cookie</div>
+    <div class="chips" id="chips"></div>
+    <div class="tip" id="live-tip"></div>
+  </section>
+
+  <div class="btns">
+    <button id="btn-sync" class="primary">立即同步</button>
+    <button id="btn-open" class="ghost">打开 gemini.google.com/image</button>
+    <button id="btn-console" class="ghost">打开本地控制台</button>
+  </div>
+
+  <details class="box">
+    <summary>高级设置</summary>
+    <label>本地服务地址
+      <input id="server-input" type="text" placeholder="http://127.0.0.1:8787" spellcheck="false" />
+    </label>
+    <label>Google 账号序号（浏览器里 /u/N 的 N，默认 0）
+      <select id="authuser">
+        <option value="0">0（默认账号）</option>
+        <option value="1">1</option>
+        <option value="2">2</option>
+        <option value="3">3</option>
+      </select>
+    </label>
+    <button id="btn-save" class="ghost">保存并同步</button>
+  </details>
+
+  <p class="foot">登录态只会发送到本机 FanDaiGemini 服务（127.0.0.1），不会上传到其它任何服务器。</p>
+</main>
+<script src="popup.js"></script>
+</body>
+</html>

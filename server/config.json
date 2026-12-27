@@ -1,0 +1,13 @@
+{
+  "host": "127.0.0.1",
+  "port": 8787,
+  "apiKey": "",
+  "defaultModel": "gemini-image",
+  "temporaryChat": true,
+  "jobTimeoutMs": 240000,
+  "maxImagesPerRequest": 4,
+  "cookieStaleHours": 24,
+  "proxy": "",
+  "allowAllOrigins": false,
+  "relayMode": "extension"
+}

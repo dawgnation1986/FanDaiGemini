@@ -1,0 +1,12 @@
+# 运行时数据与敏感信息（绝不提交）
+server/data/
+server/node_modules/
+
+# 本地缓存 / 临时 / 专用浏览器配置 / 输出产物
+_tmp/
+_edge-profile/
+output/
+.workbuddy/
+
+# 日志
+*.log

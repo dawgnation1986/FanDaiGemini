@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>FanDaiGemini 本地图片模型桥</title>
+<style>
+  :root {
+    --bg: #f4f6fb;
+    --panel: #ffffff;
+    --ink: #14213d;
+    --muted: #64708a;
+    --line: #e3e8f2;
+    --blue: #2f6bff;
+    --blue-soft: #eaf0ff;
+    --green: #1a9f6b;
+    --green-soft: #e6f7ef;
+    --amber: #b36b00;
+    --amber-soft: #fff4e0;
+    --red: #c0392b;
+    --red-soft: #fdecea;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font: 14px/1.6 "Segoe UI", "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
+  }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 26px 20px 60px; }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 18px; }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .logo {
+    width: 42px; height: 42px; border-radius: 12px; flex: none;
+    background: linear-gradient(135deg, #2f6bff 0%, #7c4dff 55%, #ff7a59 100%);
+    color: #fff; font-weight: 700; font-size: 15px; display: grid; place-items: center; letter-spacing: .5px;
+  }
+  h1 { font-size: 20px; margin: 0; font-weight: 650; }
+  .sub { color: var(--muted); font-size: 13px; margin-top: 2px; }
+  .pill {
+    display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px;
+    font-size: 12px; font-weight: 600; white-space: nowrap;
+  }
+  .pill.ok { background: var(--green-soft); color: var(--green); }
+  .pill.warn { background: var(--amber-soft); color: var(--amber); }
+  .pill.bad { background: var(--red-soft); color: var(--red); }
+  .pill.blue { background: var(--blue-soft); color: var(--blue); }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; display: inline-block; }
+  .cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 16px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; }
+  .card .k { color: var(--muted); font-size: 12px; margin-bottom: 4px; }
+  .card .v { font-size: 17px; font-weight: 650; }
+  .card .d { color: var(--muted); font-size: 12px; margin-top: 4px; word-break: break-all; }
+  .grid { display: grid; grid-template-columns: 1.05fr .95fr; gap: 16px; align-items: start; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 18px; }
+  .panel h2 { font-size: 15px; margin: 0 0 12px; font-weight: 650; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; }
+  label.f { display: flex; flex-direction: column; gap: 5px; font-size: 12px; color: var(--muted); flex: 1 1 120px; }
+  textarea, select, input {
+    width: 100%; border: 1px solid var(--line); border-radius: 10px; padding: 9px 11px; font: inherit; color: var(--ink);
+    background: #fbfcff; outline: none;
+  }
+  textarea { resize: vertical; min-height: 92px; }
+  textarea:focus, select:focus, input:focus { border-color: var(--blue); box-shadow: 0 0 0 3px rgba(47,107,255,.12); }
+  button {
+    border: 0; border-radius: 10px; padding: 10px 16px; font: inherit; font-weight: 600; cursor: pointer;
+    background: var(--blue); color: #fff;
+  }
+  button:disabled { opacity: .55; cursor: not-allowed; }
+  button.ghost { background: var(--blue-soft); color: var(--blue); }
+  .result-note { font-size: 12px; color: var(--muted); margin-top: 10px; min-height: 18px; }
+  .shots { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; margin-top: 12px; }
+  .shot { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: #fff; }
+  .shot img { width: 100%; display: block; aspect-ratio: auto; background: #eef1f7; }
+  .shot .meta { padding: 7px 9px; font-size: 12px; color: var(--muted); display: flex; justify-content: space-between; gap: 8px; }
+  .shot .meta a { color: var(--blue); text-decoration: none; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; white-space: nowrap; }
+  td.prompt { max-width: 260px; word-break: break-all; }
+  td.err { color: var(--red); max-width: 260px; word-break: break-all; }
+  code, pre {
+    font-family: "Cascadia Code", Consolas, "Courier New", monospace; font-size: 12.5px;
+  }
+  pre { background: #0f172a; color: #dbe6ff; padding: 12px 14px; border-radius: 12px; overflow: auto; margin: 10px 0 0; }
+  .api-list { display: grid; gap: 6px; font-size: 12.5px; }
+  .api-list div { display: flex; gap: 8px; align-items: baseline; }
+  .api-list b { font-weight: 650; color: var(--blue); white-space: nowrap; }
+  .hint { color: var(--muted); font-size: 12.5px; }
+  @media (max-width: 900px) { .cards { grid-template-columns: repeat(2, 1fr); } .grid { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <div class="logo">FD</div>
+      <div>
+        <h1>FanDaiGemini 本地图片模型桥</h1>
+        <div class="sub">把浏览器里的 Gemini 网页会话反代为 OpenAI 兼容的本机图片 API</div>
+      </div>
+    </div>
+    <div class="row">
+      <span id="pill-engine" class="pill blue"><span class="dot"></span><span>加载中</span></span>
+      <span id="pill-cookie" class="pill warn"><span class="dot"></span><span>检查登录态</span></span>
+    </div>
+  </header>
+
+  <div class="cards">
+    <div class="card">
+      <div class="k">登录态</div>
+      <div class="v" id="c-cookie">-</div>
+      <div class="d" id="c-cookie-d">等待状态</div>
+    </div>
+    <div class="card">
+      <div class="k">生图引擎</div>
+      <div class="v" id="c-engine">-</div>
+      <div class="d" id="c-engine-d">-</div>
+    </div>
+    <div class="card">
+      <div class="k">队列</div>
+      <div class="v" id="c-queue">-</div>
+      <div class="d" id="c-queue-d">-</div>
+    </div>
+    <div class="card">
+      <div class="k">模型与地址</div>
+      <div class="v" style="font-size:14px">gemini-image</div>
+      <div class="d" id="c-base">-</div>
+    </div>
+  </div>
+
+  <div class="grid">
+    <section class="panel">
+      <h2>在线生图测试</h2>
+      <label class="f" style="margin-bottom:10px">提示词
+        <textarea id="prompt" placeholder="例如：一只戴着宇航员头盔的橘猫，扁平插画风格，柔和配色">一只戴着宇航员头盔的橘猫，扁平插画风格，柔和配色</textarea>
+      </label>
+      <div class="row" style="align-items:end">
+        <label class="f">画面比例
+          <select id="ratio">
+            <option value="">自动</option>
+            <option value="1:1">1:1 方形</option>
+            <option value="16:9">16:9 横屏</option>
+            <option value="9:16">9:16 竖屏</option>
+            <option value="3:2">3:2 横版</option>
+            <option value="2:3">2:3 竖版</option>
+            <option value="4:3">4:3</option>
+            <option value="3:4">3:4</option>
+          </select>
+        </label>
+        <label class="f" style="flex:0 1 96px">张数
+          <select id="count"><option>1</option><option>2</option><option>3</option><option>4</option></select>
+        </label>
+        <button id="go" style="margin-bottom:1px">生成图片</button>
+      </div>
+      <div class="result-note" id="note">生成通常需要 15 到 60 秒，取决于账号与当前排队情况。</div>
+      <div class="shots" id="shots"></div>
+    </section>
+
+    <section class="panel">
+      <h2>接入方式</h2>
+      <div class="api-list">
+        <div><b>Base URL</b><span id="base-url">http://127.0.0.1:8787/v1</span></div>
+        <div><b>POST</b><code>/v1/images/generations</code><span class="hint">文生图</span></div>
+        <div><b>POST</b><code>/v1/images/edits</code><span class="hint">图生图 / 改图</span></div>
+        <div><b>POST</b><code>/v1/chat/completions</code><span class="hint">对话式生图，model 填 gemini-image</span></div>
+        <div><b>GET</b><code>/v1/models</code><span class="hint">模型列表</span></div>
+      </div>
+      <pre id="curl-sample">curl http://127.0.0.1:8787/v1/images/generations \
+  -H "Content-Type: application/json" \
+  -d '{"model":"gemini-image","prompt":"一只戴着宇航员头盔的橘猫","size":"1024x1024"}'</pre>
+      <div class="hint" style="margin-top:10px">任何支持 OpenAI 图片接口的应用（Cherry Studio、Chatbox、Open WebUI、OpenAI SDK 等）把 Base URL 指到上面的地址即可。</div>
+    </section>
+  </div>
+
+  <section class="panel" style="margin-top:16px">
+    <h2>最近任务</h2>
+    <div style="overflow:auto">
+      <table>
+        <thead><tr><th>时间</th><th>类型</th><th>状态</th><th>耗时</th><th>比例</th><th>提示词</th><th>结果</th></tr></thead>
+        <tbody id="jobs"><tr><td colspan="7" class="hint">加载中</td></tr></tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  const fmtTime = (ts) => { if (!ts) return '-'; const d = new Date(ts); return d.toTimeString().slice(0, 8); };
+  const fmtBytes = (n) => n >= 1048576 ? (n / 1048576).toFixed(2) + ' MB' : Math.round(n / 1024) + ' KB';
+
+  function setPill(el, cls, text) {
+    el.className = 'pill ' + cls;
+    el.innerHTML = '<span class="dot"></span><span></span>';
+    el.lastElementChild.textContent = text;
+  }
+
+  async function refresh() {
+    try {
+      const r = await fetch('/admin/status', { cache: 'no-store' });
+      const s = await r.json();
+      const ck = s.cookie;
+      $('c-base').textContent = location.origin + '/v1';
+      $('base-url').textContent = location.origin + '/v1';
+      if (s.mock) {
+        $('c-engine').textContent = 'mock（离线自检）';
+        $('c-engine-d').textContent = '不访问 Gemini，只验证接口链路';
+        setPill($('pill-engine'), 'blue', '离线自检模式');
+      } else {
+        $('c-engine').textContent = 'gemini-web';
+        $('c-engine-d').textContent = s.connected ? '已连接 Gemini 网页会话' : '等待首次调用时初始化';
+        setPill($('pill-engine'), 'ok', s.connected ? '引擎已连接' : '引擎待命');
+      }
+      if (ck.ready) {
+        setPill($('pill-cookie'), 'ok', '登录态已就绪');
+        $('c-cookie').textContent = '已就绪';
+        $('c-cookie-d').textContent = ck.cookieCount + ' 个 cookie · 最近同步 ' + (ck.savedAtIso ? new Date(ck.savedAtIso).toLocaleString() : '-');
+      } else {
+        setPill($('pill-cookie'), 'warn', '等待扩展同步登录态');
+        $('c-cookie').textContent = '未就绪';
+        const miss = [...(ck.missingCritical || []), ...(ck.missingRequired || [])].join('、');
+        $('c-cookie-d').textContent = ck.cookieCount ? ('缺少：' + miss) : '请安装 extension 目录的浏览器扩展并登录 gemini.google.com';
+      }
+      if (ck.ready && ck.stale) $('c-cookie-d').textContent += '（超过 ' + ck.staleHours + ' 小时未同步，可能已过期）';
+      const q = s.queue;
+      $('c-queue').textContent = q.active > 0 ? ('进行中 ' + q.active + ' · 排队 ' + q.pending) : (q.pending > 0 ? '排队 ' + q.pending : '空闲');
+      $('c-queue-d').textContent = '累计成功 ' + q.totalOk + ' · 失败 ' + q.totalFailed;
+
+      const tb = $('jobs');
+      if (!s.jobs || !s.jobs.length) {
+        tb.innerHTML = '<tr><td colspan="7" class="hint">还没有任务</td></tr>';
+      } else {
+        tb.innerHTML = s.jobs.map((j) => {
+          const stateText = j.state === 'succeeded' ? '成功' : j.state === 'failed' ? '失败' : (j.state === 'running' ? '进行中' : '排队');
+          const stateCls = j.state === 'succeeded' ? 'ok' : j.state === 'failed' ? 'bad' : 'blue';
+          const dur = j.durationMs ? (j.durationMs / 1000).toFixed(1) + 's' : '-';
+          let out = '';
+          if (j.state === 'succeeded' && j.images && j.images.length) {
+            out = j.images.map((im, i) => '<a href="' + im.urlPath + '" target="_blank">图' + (i + 1) + ' ' + (im.width || '?') + 'x' + (im.height || '?') + '</a>').join(' ');
+          } else if (j.state === 'failed') {
+            out = '<span>' + escapeHtml(j.error ? j.error.message : '失败') + '</span>';
+          } else {
+            out = '<span class="hint">' + (j.stage || '') + '</span>';
+          }
+          return '<tr>' +
+            '<td>' + fmtTime(j.createdAt) + '</td>' +
+            '<td>' + (j.kind === 'edit' ? '改图' : '文生图') + '</td>' +
+            '<td><span class="pill ' + stateCls + '">' + stateText + '</span></td>' +
+            '<td>' + dur + '</td>' +
+            '<td>' + (j.aspectRatio || '自动') + '</td>' +
+            '<td class="prompt">' + escapeHtml(j.promptPreview || '') + '</td>' +
+            '<td class="' + (j.state === 'failed' ? 'err' : '') + '">' + out + '</td>' +
+          '</tr>';
+        }).join('');
+      }
+    } catch (e) {
+      setPill($('pill-engine'), 'bad', '无法连接本地服务');
+      $('c-cookie').textContent = '未知';
+    }
+  }
+
+  function escapeHtml(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+  }
+
+  $('go').addEventListener('click', async () => {
+    const prompt = $('prompt').value.trim();
+    if (!prompt) { $('note').textContent = '请先填写提示词'; return; }
+    const body = { model: 'gemini-image', prompt, n: Number($('count').value), response_format: 'url' };
+    const ratio = $('ratio').value;
+    if (ratio) body.size = ratio;
+    $('go').disabled = true;
+    $('note').textContent = '正在请求 Gemini 生图，请稍候…';
+    $('shots').innerHTML = '';
+    const t0 = Date.now();
+    try {
+      const r = await fetch('/v1/images/generations', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+      });
+      const data = await r.json();
+      if (!r.ok) throw new Error((data.error && data.error.message) || ('HTTP ' + r.status));
+      $('note').textContent = '完成：' + data.data.length + ' 张，尺寸 ' + data.size + '，用时 ' + ((Date.now() - t0) / 1000).toFixed(1) + ' 秒' + (data.backend_model ? ('，后端模型 ' + data.backend_model) : '');
+      $('shots').innerHTML = data.data.map((d, i) =>
+        '<div class="shot"><a href="' + d.url + '" target="_blank"><img src="' + d.url + '" alt="生成图 ' + (i + 1) + '"></a>' +
+        '<div class="meta"><span>图 ' + (i + 1) + '</span><a href="' + d.url + '" target="_blank">打开原图</a></div></div>'
+      ).join('');
+    } catch (e) {
+      $('note').textContent = '失败：' + e.message;
+    } finally {
+      $('go').disabled = false;
+      refresh();
+    }
+  });
+
+  refresh();
+  setInterval(refresh, 4000);
+</script>
+</body>
+</html>
