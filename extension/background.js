@@ -166,6 +166,11 @@ async function getState() {
 // 登录态 fetch（通过 chrome.scripting 注入函数执行），其他 Google 域名在扩展后台 fetch，结果回传给本机服务。
 
 const RELAY_POLL_WAIT_MS = 20000;
+// 单次代发请求的硬超时。正常生图 30~60 秒，这里留足余量；超时后中止并回传错误，
+// 避免一个挂死的请求把整个中继循环永远卡住（现象：之后所有生图都超时/503，只能刷新标签页）。
+const RELAY_FETCH_TIMEOUT_MS = 180000;
+// executeScript 注入的等待上限，略大于 fetch 超时，防止页面被冻结时 Promise 永不返回
+const RELAY_INJECT_TIMEOUT_MS = RELAY_FETCH_TIMEOUT_MS + 15000;
 let relayRunning = false;
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -203,6 +208,15 @@ function filterRelayHeaders(headers) {
   return out;
 }
 
+// 给一个 Promise 加超时：超时返回 { timedOut: true }，避免页面冻结时 executeScript 永不返回
+function withTimeout(promise, ms) {
+  let timer = null;
+  const timeout = new Promise((resolve) => {
+    timer = setTimeout(() => resolve({ timedOut: true }), ms);
+  });
+  return Promise.race([promise, timeout]).finally(() => { if (timer) clearTimeout(timer); });
+}
+
 async function pickGeminiTab() {
   let tabs = [];
   try { tabs = await chrome.tabs.query({ url: 'https://gemini.google.com/*' }); } catch (e) { tabs = []; }
@@ -213,6 +227,10 @@ async function pickGeminiTab() {
 
 // 这个函数会被序列化后注入到 gemini.google.com 标签页里执行，必须完全自包含（不能引用外部变量）
 async function pageFetchJob(job) {
+  // 这个函数会被序列化注入页面，不能引用外部变量；超时时间由调用方通过 job.timeoutMs 传入
+  const timeoutMs = Number(job.timeoutMs) > 0 ? Number(job.timeoutMs) : 180000;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const DROP = ['cookie', 'cookie2', 'host', 'content-length', 'connection', 'accept-encoding', 'origin', 'referer',
       'user-agent', 'te', 'upgrade', 'keep-alive', 'proxy-connection', 'transfer-encoding', 'sec-fetch-mode',
@@ -224,7 +242,7 @@ async function pageFetchJob(job) {
       headers[k] = String(v);
     }
     const method = String(job.method || 'GET').toUpperCase();
-    const init = { method, headers, credentials: 'include', cache: 'no-store', redirect: 'follow' };
+    const init = { method, headers, credentials: 'include', cache: 'no-store', redirect: 'follow', signal: controller.signal };
     if (job.bodyBase64 && method !== 'GET' && method !== 'HEAD') {
       const bin = atob(job.bodyBase64);
       const arr = new Uint8Array(bin.length);
@@ -241,14 +259,20 @@ async function pageFetchJob(job) {
     r.headers.forEach((v, k) => { outHeaders[k] = v; });
     return { id: job.id, ok: true, status: r.status, headers: outHeaders, bodyBase64: btoa(s), ms: Date.now() - t0 };
   } catch (e) {
-    return { id: job.id, ok: false, error: String((e && e.message) || e) };
+    const aborted = (e && e.name === 'AbortError') || controller.signal.aborted;
+    return { id: job.id, ok: false, error: aborted ? 'page_fetch_timeout_' + timeoutMs + 'ms' : String((e && e.message) || e) };
+  } finally {
+    clearTimeout(timer);
   }
 }
 
 async function swFetchJob(job) {
   const t0 = Date.now();
+  const timeoutMs = Number(job.timeoutMs) > 0 ? Number(job.timeoutMs) : 180000;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
   const method = String(job.method || 'GET').toUpperCase();
-  const init = { method, headers: filterRelayHeaders(job.headers), credentials: 'include', cache: 'no-store', redirect: 'follow' };
+  const init = { method, headers: filterRelayHeaders(job.headers), credentials: 'include', cache: 'no-store', redirect: 'follow', signal: controller.signal };
   if (job.bodyBase64 && method !== 'GET' && method !== 'HEAD') init.body = relayBase64ToBytes(job.bodyBase64);
   try {
     const r = await fetch(job.url, init);
@@ -257,24 +281,29 @@ async function swFetchJob(job) {
     r.headers.forEach((v, k) => { outHeaders[k] = v; });
     return { id: job.id, ok: true, status: r.status, headers: outHeaders, bodyBase64: relayBytesToBase64(buf), via: 'sw', ms: Date.now() - t0 };
   } catch (e) {
-    return { id: job.id, ok: false, error: String((e && e.message) || e), via: 'sw', ms: Date.now() - t0 };
+    const aborted = (e && e.name === 'AbortError') || controller.signal.aborted;
+    return { id: job.id, ok: false, error: aborted ? 'sw_fetch_timeout_' + timeoutMs + 'ms' : String((e && e.message) || e), via: 'sw', ms: Date.now() - t0 };
+  } finally {
+    clearTimeout(timer);
   }
 }
 
 async function runRelayJob(job) {
   let host = '';
   try { host = new URL(job.url).hostname.toLowerCase(); } catch (e) { host = ''; }
+  const jobWithTimeout = { ...job, timeoutMs: RELAY_FETCH_TIMEOUT_MS };
   // gemini.google.com 的请求必须从已登录的 Gemini 标签页里发出（带页面自己的登录态与 DBSC 证明）
   if (host === 'gemini.google.com') {
     const tab = await pickGeminiTab();
     if (!tab) return { id: job.id, ok: false, error: 'no_gemini_tab' };
     try {
-      const results = await chrome.scripting.executeScript({
+      const results = await withTimeout(chrome.scripting.executeScript({
         target: { tabId: tab.id },
         world: 'ISOLATED',
         func: pageFetchJob,
-        args: [job],
-      });
+        args: [jobWithTimeout],
+      }), RELAY_INJECT_TIMEOUT_MS);
+      if (results && results.timedOut) return { id: job.id, ok: false, error: 'inject_timeout', via: 'page' };
       const r = results && results[0] && results[0].result;
       if (r && r.ok) { r.via = 'page'; return r; }
       return { id: job.id, ok: false, error: (r && r.error) || 'page_fetch_failed', via: 'page' };
@@ -284,17 +313,18 @@ async function runRelayJob(job) {
   }
   // 其他 Google 域名（图片下载 googleusercontent、上传 content-push.googleapis.com、www.google.com）：
   // 先在扩展后台 fetch（有主机权限，不受页面 CORS 限制），失败再退回 Gemini 标签页里 fetch
-  let r = await swFetchJob(job);
+  let r = await swFetchJob(jobWithTimeout);
   if (r.ok) return r;
   const tab = await pickGeminiTab();
   if (tab) {
     try {
-      const results = await chrome.scripting.executeScript({
+      const results = await withTimeout(chrome.scripting.executeScript({
         target: { tabId: tab.id },
         world: 'ISOLATED',
         func: pageFetchJob,
-        args: [job],
-      });
+        args: [jobWithTimeout],
+      }), RELAY_INJECT_TIMEOUT_MS);
+      if (results && results.timedOut) return { id: job.id, ok: false, error: 'inject_timeout', via: 'page' };
       const r2 = results && results[0] && results[0].result;
       if (r2 && r2.ok) { r2.via = 'page'; return r2; }
     } catch (e) { /* 保留后台 fetch 的错误 */ }
@@ -310,7 +340,10 @@ async function relayLoop() {
       const settings = await getSettings();
       let resp;
       try {
-        resp = await fetch(settings.serverUrl + '/admin/relay/next?wait=' + RELAY_POLL_WAIT_MS + '&_=' + Date.now(), { cache: 'no-store' });
+        resp = await fetch(settings.serverUrl + '/admin/relay/next?wait=' + RELAY_POLL_WAIT_MS + '&_=' + Date.now(), {
+          cache: 'no-store',
+          signal: AbortSignal.timeout(RELAY_POLL_WAIT_MS + 15000),
+        });
       } catch (e) {
         await sleep(2000);
         continue;
@@ -331,6 +364,7 @@ async function relayLoop() {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(result),
+          signal: AbortSignal.timeout(60000),
         });
       } catch (e) {
         await sleep(500);

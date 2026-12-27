@@ -63,3 +63,15 @@ curl.exe -s http://127.0.0.1:8787/v1/images/generations -H "Content-Type: applic
 - README 已按中继方案对齐：故障排查、验证进度、离线自检 66 项都已更新；`start-gemini-edge.bat` 仅作备用保留。
 - 排查遗留的临时脚本（`probe-app.mjs`、`inspect-profile-cookies.mjs`、`cookies-copy.sqlite`）已删除。
 - 整个项目仍不写 C 盘：`TEMP/TMP/NODE_COMPILE_CACHE/NPM_CONFIG_CACHE` 都指向 `_tmp`。
+
+## 中继超时保护（22:12 修复）
+
+现象：一次生图卡在扩展的页面内 fetch 上不返回，`relayLoop` 一直 await，扩展不再轮询，之后所有请求都是 503 `gemini_relay_offline`，只能刷新标签页或重载扩展。
+
+改动（只改了 `extension/background.js`）：
+
+- `pageFetchJob` / `swFetchJob` 加 `AbortController`，单请求 180 秒硬超时（生图正常 30~60 秒），超时回传 `page_fetch_timeout` / `sw_fetch_timeout`；
+- `chrome.scripting.executeScript` 外包一层 `withTimeout`（195 秒），页面被冻结导致 Promise 不返回时也能继续下一轮轮询；
+- `relayLoop` 的长轮询和结果回传各加 `AbortSignal.timeout`，本地连接挂起不会卡住循环。
+
+验证：mock 一个永不返回的 fetch，`pageFetchJob` 152ms 返回 `page_fetch_timeout_150ms`；`withTimeout` 120ms 返回 `timedOut`；正常 fetch 不受影响；离线自检仍是 66 项通过 0 失败。扩展代码改动后需在 `edge://extensions` 点一次「重新加载」。
