@@ -73,7 +73,9 @@ D:\FanDaiGemini
 │   ├─ src\jobs.mjs            串行任务队列与历史
 │   ├─ src\app.mjs             路由、CORS/Origin/Host 校验、OpenAI 响应拼装
 │   ├─ src\util.mjs            错误类型、图片头解析、尺寸比例换算等
-│   ├─ public\index.html       本机控制台
+│   ├─ public\index.html       本机控制台（侧边栏：概览 / 生图 / 改图 / 接入文档 / 任务记录 / 状态与配置）
+│   ├─ public\app.css          控制台样式（扁平化、三态主题，无内联样式）
+│   ├─ public\app.js           控制台交互（路由、轮询、生图/改图、一键复制）
 │   ├─ test\smoke.mjs          离线自检（66 项，含中继链路）
 │   └─ data\                   运行时生成：cookies.json、server.log
 ├─ output\images\YYYY-MM-DD\   生成图片落盘位置
@@ -118,7 +120,7 @@ curl.exe -s http://127.0.0.1:8787/v1/images/generations `
 
 ![本机控制台](docs/screenshots/local-dashboard.png)
 
-> 截图来自自动化测试用的 Edge（未登录 Google 账号），所以显示「缺少登录态」；在专用窗口里登录后会变成「已就绪」。
+> 截图是控制台概览页（已登录状态）：左侧边栏切换六个视图，顶栏显示中继 / 引擎 / 登录态。
 
 ## 接入客户端
 

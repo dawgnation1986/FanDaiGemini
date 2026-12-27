@@ -589,6 +589,9 @@ export function createApp(overrides = {}) {
     if (method === 'GET' && (pathname === '/' || pathname === '/index.html')) {
       return serveStatic(req, res, path.join(cfg.paths.publicDir, 'index.html'));
     }
+    if (method === 'GET' && (pathname === '/app.css' || pathname === '/app.js')) {
+      return serveStatic(req, res, path.join(cfg.paths.publicDir, pathname === '/app.css' ? 'app.css' : 'app.js'));
+    }
     if (method === 'GET' && pathname === '/healthz') return handleHealth(req, res);
     if (method === 'GET' && pathname === '/admin/status') return handleAdminStatus(req, res);
     if (method === 'POST' && pathname === '/admin/sync') return handleAdminSync(req, res);

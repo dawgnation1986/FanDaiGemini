@@ -196,7 +196,7 @@ curl.exe -s http://127.0.0.1:8787/v1/images/edits `
 
 ## 8. GET / 与 GET /admin/status
 
-`/` 是本机控制台 HTML（状态卡片、在线生图测试、接入 curl 示例、最近任务表，每 4 秒刷新）。`/admin/status` 返回控制台使用的 JSON：`/healthz` 字段 + `config` + `models` + `jobs`（最近 20 条，含状态、耗时、错误信息、图片访问路径）。
+`/` 是本机控制台（侧边栏切换：概览 / 生图 / 改图 / 接入文档 / 任务记录 / 状态与配置；样式与脚本在 `/app.css`、`/app.js`，状态每 4 秒刷新）。接入文档页带一键复制：Base URL、curl / Python / Node / chat 示例，以及整段可复制给 AI 编程助手的接入提示词。`/admin/status` 返回控制台使用的 JSON：`/healthz` 字段 + `config` + `models` + `jobs`（最近 20 条，含状态、耗时、错误信息、图片访问路径）。
 
 ## 错误码表
 

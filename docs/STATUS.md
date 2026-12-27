@@ -75,3 +75,11 @@ curl.exe -s http://127.0.0.1:8787/v1/images/generations -H "Content-Type: applic
 - `relayLoop` 的长轮询和结果回传各加 `AbortSignal.timeout`，本地连接挂起不会卡住循环。
 
 验证：mock 一个永不返回的 fetch，`pageFetchJob` 152ms 返回 `page_fetch_timeout_150ms`；`withTimeout` 120ms 返回 `timedOut`；正常 fetch 不受影响；离线自检仍是 66 项通过 0 失败。扩展代码改动后需在 `edge://extensions` 点一次「重新加载」。
+
+## 控制台改版（22:24）
+
+- `server/public/` 拆成 `index.html` + `app.css` + `app.js`，HTML 里没有内联 `style` 和 `<style>`；`server/src/app.mjs` 增加 `/app.css`、`/app.js` 两个静态路由。
+- 布局改成左侧边栏 + 右侧内容区，六个视图：概览、生图、改图、接入文档、任务记录、状态与配置。
+- 新增：改图页（上传 1–4 张参考图走 `/v1/images/edits`）、接入文档页（端点表、客户端填法、curl/Python/Node/chat 示例、整段可复制给 AI 编程助手的接入提示词）、状态页（登录态、中继、只读配置、模型列表）、主题三态（跟随系统 / 浅色 / 深色）、所有代码块与 Base URL 一键复制。
+- 扁平化样式：1px 边框、小圆角、纯色按钮、无渐变无阴影；点击区 ≥ 44px；窄屏（≤960px）侧边栏折成顶部两行。
+- 验证：无头 Edge 截图看过概览/生图/接入文档/状态/深色/500px 宽度；`grep 'style="' index.html` 与 `grep '<style' index.html` 都是 0；离线自检 66 项通过。
